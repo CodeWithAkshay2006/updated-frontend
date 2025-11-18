@@ -173,39 +173,114 @@
       try {
         const data = await API.getAllOrders();
         if (data.success && data.orders && data.orders.length > 0) {
-          container.innerHTML = data.orders.map(order => `
-            <div class="card" style="margin-bottom: 1.5rem; padding: 1.5rem;">
-              <div style="display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 1rem; align-items: center;">
-                <div>
-                  <h3 style="color: #0A1A44;">Order #${order._id.slice(-8)}</h3>
-                  <p style="color: #666; font-size: 0.9rem;">Customer: ${order.user?.fullName || 'N/A'}</p>
-                  <p style="color: #666; font-size: 0.9rem;">${new Date(order.createdAt).toLocaleDateString()}</p>
+          // Sort orders by date (newest first)
+          const sortedOrders = data.orders.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+          
+          container.innerHTML = sortedOrders.map(order => {
+            const statusColors = {
+              'Pending': { bg: '#FFA726', border: '#FB8C00', icon: 'clock', text: 'New Order' },
+              'Processing': { bg: '#29B6F6', border: '#039BE5', icon: 'sync', text: 'In Progress' },
+              'Shipped': { bg: '#AB47BC', border: '#8E24AA', icon: 'shipping-fast', text: 'On Delivery' },
+              'Delivered': { bg: '#4CAF50', border: '#388E3C', icon: 'check-circle', text: 'Completed' },
+              'Cancelled': { bg: '#f44336', border: '#d32f2f', icon: 'times-circle', text: 'Cancelled' }
+            };
+            const statusStyle = statusColors[order.status] || statusColors['Pending'];
+            
+            return `
+            <div class="card" style="margin-bottom: 2rem; padding: 0; overflow: hidden; border: none; border-radius: 16px; box-shadow: 0 6px 20px rgba(0,0,0,0.1); transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);" onmouseover="this.style.transform='translateY(-5px)'; this.style.boxShadow='0 12px 35px rgba(10, 26, 68, 0.2)'" onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 6px 20px rgba(0,0,0,0.1)'">
+              <!-- Order Header -->
+              <div style="background: linear-gradient(135deg, #0A1A44 0%, #1a2d5a 100%); padding: 1.8rem 2rem; color: white; position: relative; overflow: hidden;">
+                <div style="position: absolute; top: -30px; right: -30px; width: 150px; height: 150px; background: radial-gradient(circle, rgba(198, 166, 103, 0.1) 0%, transparent 70%); border-radius: 50%;"></div>
+                <div style="display: grid; grid-template-columns: 2fr 1fr 1fr 1.2fr; gap: 1.5rem; align-items: center; position: relative; z-index: 1;">
+                  <div>
+                    <div style="display: inline-block; padding: 4px 12px; background: rgba(198, 166, 103, 0.2); border-radius: 15px; margin-bottom: 0.8rem;">
+                      <span style="color: #C6A667; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.5px;">ORDER</span>
+                    </div>
+                    <h3 style="margin: 0 0 0.8rem 0; color: #C6A667; font-size: 1.3rem; font-weight: 700;">
+                      <i class="fas fa-receipt" style="margin-right: 0.4rem;"></i>#${order._id.slice(-8).toUpperCase()}
+                    </h3>
+                    <div style="display: flex; flex-direction: column; gap: 0.4rem; font-size: 0.9rem; opacity: 0.95;">
+                      <div><i class="fas fa-user" style="color: #C6A667; margin-right: 0.3rem; width: 16px;"></i><strong>${order.user?.fullName || 'Guest'}</strong></div>
+                      <div><i class="fas fa-envelope" style="color: #C6A667; margin-right: 0.3rem; width: 16px;"></i>${order.user?.email || 'N/A'}</div>
+                      <div><i class="fas fa-phone" style="color: #C6A667; margin-right: 0.3rem; width: 16px;"></i>${order.user?.countryCode || '+1'} ${order.user?.mobile || 'N/A'}</div>
+                    </div>
+                  </div>
+                  <div style="text-align: center;">
+                    <p style="margin: 0 0 0.5rem 0; font-size: 0.85rem; opacity: 0.8;">Order Value</p>
+                    <p style="margin: 0; font-size: 1.8rem; font-weight: 700; color: #C6A667;">${formatCurrency(order.totalAmount)}</p>
+                    <p style="margin: 0.3rem 0 0 0; font-size: 0.8rem; opacity: 0.8;">${order.items.length} item${order.items.length > 1 ? 's' : ''}</p>
+                  </div>
+                  <div style="text-align: center;">
+                    <p style="margin: 0 0 0.5rem 0; font-size: 0.85rem; opacity: 0.8;">Order Date</p>
+                    <p style="margin: 0; font-weight: 600; font-size: 0.95rem;">${new Date(order.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</p>
+                    <p style="margin: 0.2rem 0 0 0; font-size: 0.8rem; opacity: 0.8;">${new Date(order.createdAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}</p>
+                  </div>
+                  <div style="text-align: right;">
+                    <div style="display: inline-block; padding: 10px 22px; border-radius: 25px; font-size: 0.95rem; font-weight: 700; background: ${statusStyle.bg}; color: white; box-shadow: 0 4px 15px rgba(0,0,0,0.2); margin-bottom: 0.5rem;">
+                      <i class="fas fa-${statusStyle.icon}" style="margin-right: 0.4rem;"></i>${order.status}
+                    </div>
+                    <p style="margin: 0; font-size: 0.8rem; opacity: 0.75;">${statusStyle.text}</p>
+                  </div>
                 </div>
-                <div>
-                  <p style="font-weight: 600; color: #C6A667;">${formatCurrency(order.totalAmount)}</p>
+              </div>
+              
+              <!-- Order Items -->
+              <div style="padding: 1.5rem 2rem; background: #fafbfc;">
+                <h4 style="margin: 0 0 1.2rem 0; color: #0A1A44; font-size: 1.05rem; font-weight: 700; display: flex; align-items: center; gap: 0.5rem;">
+                  <i class="fas fa-box-open" style="color: #C6A667;"></i>
+                  <span>Products</span>
+                </h4>
+                <div style="display: grid; gap: 1rem;">
+                  ${order.items.map(item => `
+                    <div style="display: flex; gap: 1rem; align-items: center; padding: 1rem; background: white; border-radius: 10px; border: 1px solid #f0f0f0;">
+                      <img src="${item.product.imageUrl || 'https://via.placeholder.com/60'}" alt="${item.product.name}" style="width: 60px; height: 60px; object-fit: cover; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+                      <div style="flex: 1;">
+                        <h5 style="margin: 0 0 0.3rem 0; color: #0A1A44; font-size: 0.95rem; font-weight: 600;">${item.product.name}</h5>
+                        <p style="margin: 0; color: #C6A667; font-weight: 600; font-size: 0.9rem;">${formatCurrency(item.price)} × ${item.quantity}</p>
+                      </div>
+                      <div style="text-align: right; font-size: 1.1rem; font-weight: 700; color: #C6A667;">
+                        ${formatCurrency(item.price * item.quantity)}
+                      </div>
+                    </div>
+                  `).join('')}
                 </div>
-                <div>
-                  <select onchange="updateOrderStatus('${order._id}', this.value)" class="form-select" style="padding: 8px;">
-                    <option value="Pending" ${order.status === 'Pending' ? 'selected' : ''}>Pending</option>
-                    <option value="Processing" ${order.status === 'Processing' ? 'selected' : ''}>Processing</option>
-                    <option value="Shipped" ${order.status === 'Shipped' ? 'selected' : ''}>Shipped</option>
-                    <option value="Delivered" ${order.status === 'Delivered' ? 'selected' : ''}>Delivered</option>
-                    <option value="Cancelled" ${order.status === 'Cancelled' ? 'selected' : ''}>Cancelled</option>
-                  </select>
-                </div>
-                <div>
-                  <span style="padding: 6px 16px; border-radius: 20px; font-size: 0.9rem; font-weight: 600; 
-                    background-color: ${order.status === 'Delivered' ? '#4CAF50' : order.status === 'Cancelled' ? '#f44336' : '#C6A667'}; 
-                    color: white;">${order.status}</span>
+              </div>
+              
+              <!-- Order Details & Actions -->
+              <div style="padding: 1.5rem 2rem; background: white; border-top: 1px solid #f0f0f0;">
+                <div style="display: grid; grid-template-columns: 1.5fr 1.5fr 1fr; gap: 1.5rem; align-items: center;">
+                  <div>
+                    <p style="margin: 0 0 0.5rem 0; color: #666; font-size: 0.85rem; font-weight: 600;"><i class="fas fa-map-marker-alt" style="color: #C6A667; margin-right: 0.3rem;"></i> Shipping Address</p>
+                    <p style="margin: 0; color: #0A1A44; font-size: 0.9rem; line-height: 1.5;">
+                      ${order.shippingAddress.street}, ${order.shippingAddress.city}<br>
+                      ${order.shippingAddress.state} - ${order.shippingAddress.zipCode}
+                    </p>
+                  </div>
+                  <div>
+                    <p style="margin: 0 0 0.5rem 0; color: #666; font-size: 0.85rem; font-weight: 600;"><i class="fas fa-credit-card" style="color: #C6A667; margin-right: 0.3rem;"></i> Payment Method</p>
+                    <p style="margin: 0; color: #0A1A44; font-weight: 600; font-size: 0.9rem;">${order.paymentMethod || 'Cash on Delivery'}</p>
+                  </div>
+                  <div>
+                    <p style="margin: 0 0 0.5rem 0; color: #666; font-size: 0.85rem; font-weight: 600;">Update Status</p>
+                    <select onchange="updateOrderStatus('${order._id}', this.value)" class="form-select" style="padding: 10px 14px; border: 2px solid ${statusStyle.border}; border-radius: 8px; font-weight: 600; color: #0A1A44; background: white; cursor: pointer; transition: all 0.2s;">
+                      <option value="Pending" ${order.status === 'Pending' ? 'selected' : ''}>⏱️ Pending</option>
+                      <option value="Processing" ${order.status === 'Processing' ? 'selected' : ''}>🔄 Processing</option>
+                      <option value="Shipped" ${order.status === 'Shipped' ? 'selected' : ''}>🚚 Shipped</option>
+                      <option value="Delivered" ${order.status === 'Delivered' ? 'selected' : ''}>✅ Delivered</option>
+                      <option value="Cancelled" ${order.status === 'Cancelled' ? 'selected' : ''}>❌ Cancelled</option>
+                    </select>
+                  </div>
                 </div>
               </div>
             </div>
-          `).join('');
+          `;
+          }).join('');
         } else {
-          container.innerHTML = '<p style="text-align: center;">No orders yet</p>';
+          container.innerHTML = '<p style="text-align: center; padding: 3rem; color: #666;"><i class="fas fa-inbox" style="font-size: 3rem; color: #C6A667; opacity: 0.5; display: block; margin-bottom: 1rem;"></i>No orders yet</p>';
         }
       } catch (error) {
-        container.innerHTML = '<p style="text-align: center;">Error loading orders</p>';
+        console.error('Error loading orders:', error);
+        container.innerHTML = '<p style="text-align: center; padding: 3rem; color: #f44336;"><i class="fas fa-exclamation-triangle"></i> Error loading orders</p>';
       }
     }
 

@@ -28,29 +28,70 @@
       <div class="card" style="padding: 3rem;">
         <h1 style="text-align: center; color: #0A1A44; margin-bottom: 2rem;">Create Account</h1>
         
-        <form id="signupForm">
+        <!-- Step 1: Registration Form -->
+        <form id="signupForm" style="display: block;">
           <div class="form-group">
-            <label class="form-label">Full Name</label>
+            <label class="form-label">Full Name *</label>
             <input type="text" id="fullName" class="form-input" placeholder="Enter your full name" required>
+            <small style="color: #666; font-size: 0.85rem;">Letters and spaces only</small>
           </div>
 
           <div class="form-group">
-            <label class="form-label">Email</label>
+            <label class="form-label">Email *</label>
             <input type="email" id="email" class="form-input" placeholder="Enter your email" required>
           </div>
 
           <div class="form-group">
-            <label class="form-label">Mobile Number</label>
-            <input type="tel" id="mobile" class="form-input" placeholder="10-digit mobile number" pattern="[0-9]{10}" required>
+            <label class="form-label">Mobile Number *</label>
+            <div style="display: flex; gap: 0.5rem;">
+              <select id="countryCode" class="form-input" style="width: 120px;">
+                <option value="+1">🇺🇸 +1</option>
+                <option value="+44">🇬🇧 +44</option>
+                <option value="+91">🇮🇳 +91</option>
+                <option value="+86">🇨🇳 +86</option>
+                <option value="+81">🇯🇵 +81</option>
+                <option value="+49">🇩🇪 +49</option>
+                <option value="+33">🇫🇷 +33</option>
+                <option value="+39">🇮🇹 +39</option>
+                <option value="+34">🇪🇸 +34</option>
+                <option value="+61">🇦🇺 +61</option>
+                <option value="+7">🇷🇺 +7</option>
+                <option value="+82">🇰🇷 +82</option>
+                <option value="+55">🇧🇷 +55</option>
+                <option value="+52">🇲🇽 +52</option>
+                <option value="+27">🇿🇦 +27</option>
+                <option value="+20">🇪🇬 +20</option>
+                <option value="+234">🇳🇬 +234</option>
+                <option value="+92">🇵🇰 +92</option>
+                <option value="+880">🇧🇩 +880</option>
+                <option value="+62">🇮🇩 +62</option>
+                <option value="+63">🇵🇭 +63</option>
+                <option value="+65">🇸🇬 +65</option>
+                <option value="+60">🇲🇾 +60</option>
+                <option value="+66">🇹🇭 +66</option>
+                <option value="+84">🇻🇳 +84</option>
+                <option value="+971">🇦🇪 +971</option>
+                <option value="+966">🇸🇦 +966</option>
+              </select>
+              <input type="tel" id="mobile" class="form-input" placeholder="10 digits only" maxlength="10" style="flex: 1;" required>
+            </div>
+            <small style="color: #666; font-size: 0.85rem;">Enter exactly 10 digits</small>
           </div>
 
           <div class="form-group">
-            <label class="form-label">Password</label>
-            <input type="password" id="password" class="form-input" placeholder="Minimum 6 characters" minlength="6" required>
+            <label class="form-label">Password *</label>
+            <input type="password" id="password" class="form-input" placeholder="Minimum 8 characters with special character" required>
+            <div id="passwordStrength" style="margin-top: 0.5rem;">
+              <div style="height: 5px; background: #e0e0e0; border-radius: 3px; overflow: hidden;">
+                <div id="strengthBar" style="height: 100%; width: 0%; transition: all 0.3s; background: #f44336;"></div>
+              </div>
+              <small id="strengthText" style="color: #666; font-size: 0.85rem; margin-top: 0.3rem; display: block;">Password strength: Weak</small>
+            </div>
+            <small style="color: #666; font-size: 0.85rem;">At least 8 characters with 1 special character (@, #, $, %, etc.)</small>
           </div>
 
           <div class="form-group">
-            <label class="form-label">Confirm Password</label>
+            <label class="form-label">Confirm Password *</label>
             <input type="password" id="confirmPassword" class="form-input" placeholder="Re-enter password" required>
           </div>
 
@@ -79,36 +120,208 @@
     function raf(time) { lenis.raf(time); requestAnimationFrame(raf); }
     requestAnimationFrame(raf);
 
+    let timerInterval = null;
+
+    // Validation functions
+    function validateFullName(name) {
+      if (!name || name.trim().length < 2) {
+        return 'Full name must be at least 2 characters';
+      }
+      if (!/^[a-zA-Z\s]+$/.test(name)) {
+        return 'Full name should contain only letters and spaces';
+      }
+      return null;
+    }
+
+    function validateEmail(email) {
+      if (!email || !email.trim()) {
+        return 'Email is required';
+      }
+      if (!/^\S+@\S+\.\S+$/.test(email)) {
+        return 'Please provide a valid email address';
+      }
+      return null;
+    }
+
+    function validateMobile(mobile) {
+      if (!mobile || !mobile.trim()) {
+        return 'Mobile number is required';
+      }
+      if (!/^\d{10}$/.test(mobile)) {
+        return 'Mobile number must be exactly 10 digits';
+      }
+      return null;
+    }
+
+    function validatePassword(password) {
+      if (!password) {
+        return 'Password is required';
+      }
+      if (password.length < 8) {
+        return 'Password must be at least 8 characters long';
+      }
+      if (!/[!@#$%^&*(),.?":{}|<>]/.test(password)) {
+        return 'Password must contain at least one special character';
+      }
+      return null;
+    }
+
+    // Password strength calculator
+    function calculatePasswordStrength(password) {
+      let strength = 0;
+      let strengthText = 'Weak';
+      let strengthColor = '#f44336';
+      let strengthWidth = '0%';
+
+      if (!password) return { strength, strengthText, strengthColor, strengthWidth };
+
+      // Length check
+      if (password.length >= 8) strength += 25;
+      if (password.length >= 12) strength += 15;
+
+      // Contains lowercase
+      if (/[a-z]/.test(password)) strength += 15;
+
+      // Contains uppercase
+      if (/[A-Z]/.test(password)) strength += 15;
+
+      // Contains numbers
+      if (/[0-9]/.test(password)) strength += 15;
+
+      // Contains special characters
+      if (/[!@#$%^&*(),.?":{}|<>]/.test(password)) strength += 15;
+
+      // Determine strength level
+      if (strength < 40) {
+        strengthText = 'Weak';
+        strengthColor = '#f44336';
+        strengthWidth = '25%';
+      } else if (strength < 60) {
+        strengthText = 'Fair';
+        strengthColor = '#FFA726';
+        strengthWidth = '50%';
+      } else if (strength < 80) {
+        strengthText = 'Good';
+        strengthColor = '#29B6F6';
+        strengthWidth = '75%';
+      } else {
+        strengthText = 'Strong';
+        strengthColor = '#4CAF50';
+        strengthWidth = '100%';
+      }
+
+      return { strength, strengthText, strengthColor, strengthWidth };
+    }
+
+    // Real-time validation
+    document.getElementById('fullName').addEventListener('input', (e) => {
+      const error = validateFullName(e.target.value);
+      if (error) {
+        e.target.style.borderColor = '#f44336';
+      } else {
+        e.target.style.borderColor = '#4CAF50';
+      }
+    });
+
+    document.getElementById('email').addEventListener('input', (e) => {
+      const error = validateEmail(e.target.value);
+      if (error) {
+        e.target.style.borderColor = '#f44336';
+      } else {
+        e.target.style.borderColor = '#4CAF50';
+      }
+    });
+
+    document.getElementById('mobile').addEventListener('input', (e) => {
+      // Only allow digits and limit to 10
+      e.target.value = e.target.value.replace(/\D/g, '').substring(0, 10);
+      const error = validateMobile(e.target.value);
+      if (error) {
+        e.target.style.borderColor = '#f44336';
+      } else {
+        e.target.style.borderColor = '#4CAF50';
+      }
+    });
+
+    document.getElementById('password').addEventListener('input', (e) => {
+      const password = e.target.value;
+      const error = validatePassword(password);
+      
+      // Update border color
+      if (error && password.length > 0) {
+        e.target.style.borderColor = '#f44336';
+      } else if (password.length > 0) {
+        e.target.style.borderColor = '#4CAF50';
+      }
+      
+      // Update strength bar
+      const { strengthText, strengthColor, strengthWidth } = calculatePasswordStrength(password);
+      const strengthBar = document.getElementById('strengthBar');
+      const strengthTextEl = document.getElementById('strengthText');
+      
+      strengthBar.style.width = strengthWidth;
+      strengthBar.style.background = strengthColor;
+      strengthTextEl.textContent = `Password strength: ${strengthText}`;
+      strengthTextEl.style.color = strengthColor;
+    });
+
+    document.getElementById('confirmPassword').addEventListener('input', (e) => {
+      const password = document.getElementById('password').value;
+      if (e.target.value !== password) {
+        e.target.style.borderColor = '#f44336';
+      } else {
+        e.target.style.borderColor = '#4CAF50';
+      }
+    });
+
+    // Signup form submission
     document.getElementById('signupForm').addEventListener('submit', async (e) => {
       e.preventDefault();
 
       const submitBtn = e.target.querySelector('button[type="submit"]');
       submitBtn.disabled = true;
-      submitBtn.textContent = 'Signing up...';
+      submitBtn.textContent = 'Creating account...';
 
       const fullName = document.getElementById('fullName').value.trim();
       const email = document.getElementById('email').value.trim();
       const mobile = document.getElementById('mobile').value.trim();
+      const countryCode = document.getElementById('countryCode').value;
       const password = document.getElementById('password').value;
       const confirmPassword = document.getElementById('confirmPassword').value;
 
-      // Validate mobile number
-      if (!/^\d{10}$/.test(mobile)) {
-        showNotification('Mobile number must be exactly 10 digits', 'error');
+      // Validate all fields
+      const nameError = validateFullName(fullName);
+      if (nameError) {
+        showNotification(nameError, 'error');
         submitBtn.disabled = false;
         submitBtn.textContent = 'Sign Up';
         return;
       }
 
-      // Validate password
-      if (password.length < 6) {
-        showNotification('Password must be at least 6 characters long', 'error');
+      const emailError = validateEmail(email);
+      if (emailError) {
+        showNotification(emailError, 'error');
         submitBtn.disabled = false;
         submitBtn.textContent = 'Sign Up';
         return;
       }
 
-      // Check if passwords match
+      const mobileError = validateMobile(mobile);
+      if (mobileError) {
+        showNotification(mobileError, 'error');
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Sign Up';
+        return;
+      }
+
+      const passwordError = validatePassword(password);
+      if (passwordError) {
+        showNotification(passwordError, 'error');
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Sign Up';
+        return;
+      }
+
       if (password !== confirmPassword) {
         showNotification('Passwords do not match', 'error');
         submitBtn.disabled = false;
@@ -122,12 +335,16 @@
           email,
           password,
           confirmPassword,
-          mobile
+          mobile,
+          countryCode
         });
 
         if (data.success) {
+          showNotification('Account created successfully! Logging you in...', 'success');
+          
+          // Auto-login after signup
           saveAuthData(data.token, data.user);
-          showNotification('Account created successfully!', 'success');
+          
           setTimeout(() => {
             window.location.href = 'index.html';
           }, 1500);

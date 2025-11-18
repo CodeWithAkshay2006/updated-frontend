@@ -1,5 +1,5 @@
 // API Configuration
-// Use deployed backend on Render or fallback to localhost
+// Use deployed backend on Render
 const API_URL = 'https://luxe-backend-ssjm.onrender.com/api';
 
 // Test API connection
@@ -70,6 +70,36 @@ const API = {
       credentials: 'include'
     });
     return response.json();
+  },
+
+  verifyEmail: async (userId, verificationCode) => {
+    try {
+      const response = await fetch(`${API_URL}/auth/verify-email`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ userId, verificationCode })
+      });
+      return response.json();
+    } catch (error) {
+      console.error('Verify email error:', error);
+      return { success: false, message: 'Network error. Please check your connection.' };
+    }
+  },
+
+  resendVerificationCode: async (userId) => {
+    try {
+      const response = await fetch(`${API_URL}/auth/resend-code`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ userId })
+      });
+      return response.json();
+    } catch (error) {
+      console.error('Resend code error:', error);
+      return { success: false, message: 'Network error. Please check your connection.' };
+    }
   },
 
   // Product endpoints
@@ -269,22 +299,58 @@ function showNotification(message, type = 'info') {
 
 // Auth Helper Functions
 function isLoggedIn() {
-  return localStorage.getItem('token') !== null;
+  const token = localStorage.getItem('token');
+  const loginTime = localStorage.getItem('loginTime');
+  
+  // Check if token exists
+  if (!token) return false;
+  
+  // Check if session has expired (24 hours = 86400000 ms)
+  if (loginTime) {
+    const sessionDuration = Date.now() - parseInt(loginTime);
+    const maxSessionDuration = 24 * 60 * 60 * 1000; // 24 hours
+    
+    if (sessionDuration > maxSessionDuration) {
+      // Session expired, clear auth data
+      clearAuthData();
+      return false;
+    }
+  }
+  
+  return true;
 }
 
 function getUser() {
   const user = localStorage.getItem('user');
-  return user ? JSON.parse(user) : null;
+  if (!user) return null;
+  
+  try {
+    const parsedUser = JSON.parse(user);
+    // Validate user object structure
+    if (!parsedUser || typeof parsedUser !== 'object' || !parsedUser.email) {
+      // Invalid user object, clear auth data
+      clearAuthData();
+      return null;
+    }
+    return parsedUser;
+  } catch (error) {
+    // Invalid JSON, clear auth data
+    clearAuthData();
+    return null;
+  }
 }
 
 function saveAuthData(token, user) {
   localStorage.setItem('token', token);
   localStorage.setItem('user', JSON.stringify(user));
+  // Save login timestamp for session management
+  localStorage.setItem('loginTime', Date.now().toString());
 }
 
 function clearAuthData() {
   localStorage.removeItem('token');
   localStorage.removeItem('user');
+  localStorage.removeItem('loginTime');
 }
 
 function isAdmin() {
@@ -292,20 +358,48 @@ function isAdmin() {
   return user && user.isAdmin === true;
 }
 
+// Validate authentication token with backend
+async function validateAuthToken() {
+  try {
+    const data = await API.getUser();
+    if (!data.success) {
+      // Token is invalid, clear auth data and redirect
+      clearAuthData();
+      showNotification('Session expired. Please login again.', 'error');
+      setTimeout(() => {
+        window.location.href = window.location.pathname.includes('/admin/') ? '../login.html' : 'login.html';
+      }, 1500);
+    }
+  } catch (error) {
+    console.error('Token validation error:', error);
+  }
+}
+
 function checkAuth() {
   if (!isLoggedIn()) {
+    clearAuthData();
     window.location.href = 'login.html';
     return false;
   }
+  
+  // Validate token with backend (async)
+  validateAuthToken();
+  
   return true;
 }
 
 function checkAdminAuth() {
+  // First check local auth state
   if (!isLoggedIn() || !isAdmin()) {
+    clearAuthData();
     showNotification('Admin access required', 'error');
-    window.location.href = 'login.html';
+    window.location.href = '../login.html';
     return false;
   }
+  
+  // Validate token with backend (async)
+  validateAuthToken();
+  
   return true;
 }
 
@@ -326,10 +420,21 @@ function updateNavbar() {
       
       document.getElementById('logoutBtn').addEventListener('click', async (e) => {
         e.preventDefault();
-        await API.logout();
+        
+        try {
+          await API.logout();
+        } catch (error) {
+          console.error('Logout API error:', error);
+        }
+        
+        // Always clear local auth data
         clearAuthData();
         showNotification('Logged out successfully', 'success');
-        window.location.href = 'index.html';
+        
+        // Redirect to home page
+        setTimeout(() => {
+          window.location.href = window.location.pathname.includes('/admin/') ? '../index.html' : 'index.html';
+        }, 800);
       });
     } else {
       authLinks.innerHTML = `
